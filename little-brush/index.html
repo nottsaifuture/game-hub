@@ -55,8 +55,11 @@ footer a{color:var(--deep)}
 /* writing */
 #write{height:100vh;height:100dvh;padding:12px;display:grid;gap:10px;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr);justify-items:center;background:linear-gradient(#ffc9b8 0 62%,#c9824f 62%)}
 #bar{width:100%;justify-content:space-between}
-#card{display:grid;grid-template-columns:auto auto;gap:0 14px;align-items:center;background:var(--paper);border-radius:20px;padding:8px 18px;text-align:left}
+#card{display:grid;grid-template-columns:auto auto auto;gap:0 14px;align-items:center;background:var(--paper);border-radius:20px;padding:8px 18px;text-align:left}
+#model{width:clamp(104px,17dvh,170px);aspect-ratio:1;grid-row:1/3;background:#fff;border:3px solid var(--gold);border-radius:12px}
+#model path{fill:var(--ink)}#model .now{fill:#e0301f}
 #pic{font-size:44px;line-height:1;grid-row:1/3}
+#en{align-self:end}#rd{align-self:start}
 #en{font-size:23px;font-weight:800;line-height:1.1}
 #rd{font-size:16px}
 #stagebox{width:100%;height:100%;display:grid;place-items:center;container-type:size}
@@ -73,10 +76,13 @@ footer a{color:var(--deep)}
   #bar{grid-column:1/-1}
   #stagebox{grid-area:2/2/4/3;width:min(calc(100vw - 440px),calc(100dvh - 90px));height:calc(100dvh - 90px)}
   #card{grid-area:2/1;grid-template-columns:1fr;align-self:start;text-align:center;padding:18px;gap:4px}
-  #pic{font-size:72px;grid-row:auto}
+  #model{grid-row:auto;width:min(100%,190px,36dvh);margin:auto}
+  #pic{font-size:52px;grid-row:auto}
   #foot{grid-area:2/3/4/4;align-content:center;gap:14px}
   #foot .row{flex-direction:column}
 }
+@media(min-aspect-ratio:1/1) and (max-height:520px){#pic{display:none}#card{padding:10px}}
+@media(max-width:480px){#write .pill{padding:6px 11px;font-size:14px}#write .row{gap:6px;flex-wrap:nowrap}#msg{font-size:16px}}
 
 dialog{border:0;border-radius:26px;background:var(--paper);color:var(--ink);padding:22px;width:min(440px,92vw);max-height:94dvh;text-align:center}
 dialog::backdrop{background:#5a0f0ccc}
@@ -111,7 +117,7 @@ dialog .pill{background:#ffe3a0}
 
 <main id="write" hidden>
   <div class="row" id="bar"><button class="pill" id="back">Back to door</button><div class="row"><button class="pill lang"></button><button class="pill snd"></button></div></div>
-  <button id="card" aria-label="Hear the word"><span id="pic"></span><span id="en"></span><span id="rd"></span></button>
+  <button id="card" aria-label="Hear the word"><svg id="model" viewBox="0 0 1024 1024" aria-hidden="true"></svg><span id="pic"></span><span id="en"></span><span id="rd"></span></button>
   <div id="stagebox"><div id="paper"><canvas id="base"></canvas><canvas id="inkc" tabindex="0" role="img" aria-label="Red paper. Drag to write. Press Enter to have the next stroke written for you."></canvas></div></div>
   <div id="foot"><p id="msg" role="status"></p><div class="row"><button class="pill" id="show">Show me</button><button class="pill" id="undo">Start again</button><button class="pill" id="skip"></button></div></div>
 </main>
@@ -319,7 +325,9 @@ function size(){
 const ro=new ResizeObserver(size);ro.observe($('paper'));
 function frame(g){const n=g.canvas.width;g.setTransform(n*(1-2*PAD)/1024,0,0,n*(1-2*PAD)/1024,n*PAD,n*PAD)}
 function clear(g){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,g.canvas.width,g.canvas.height);frame(g);g.fillStyle='#1c0f0d'}
-function redraw(){const g=inkc.getContext('2d');clear(g);ink.forEach(p=>drawInk(g,p));
+// the character to copy, with the next stroke in red
+function marks(){[...$('model').querySelectorAll('path')].forEach((p,i)=>p.classList.toggle('now',i===ink.length))}
+function redraw(){marks();const g=inkc.getContext('2d');clear(g);ink.forEach(p=>drawInk(g,p));
   if(bad){g.globalAlpha=Math.max(0,1-(performance.now()-bad.t)/450);drawInk(g,bad.p);g.globalAlpha=1}
   if(live)drawInk(g,live)}
 const plen=m=>m.reduce((a,p,i)=>i?a+dist(p,m[i-1]):0,0);
@@ -355,7 +363,7 @@ function paint(now){
 function dot(g,x,y,n){g.fillStyle='#fff';g.beginPath();g.arc(x,y,36,0,7);g.fill();g.fillStyle='#9c1a15';g.font='800 50px "Baloo 2",ui-rounded,system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(n,x,y+3)}
 function prompt_(){
   const n=G[cur].path.length,i=ink.length+1;
-  tell(mode==='trace'?`Trace the gold line: ${i} of ${n}`:`Your turn! Stroke ${i} of ${n}`);
+  tell(mode==='trace'?`Trace the gold line: ${i} of ${n}`:`Your turn! Copy the red stroke: ${i} of ${n}`);
 }
 function start(m){
   clearTimeout(timer);mode=m;ink=[];live=bad=demo=null;pid=null;hint=miss=0;if(m==='trace')helps=0;here=0;
@@ -364,7 +372,7 @@ function start(m){
 }
 function open(c){
   cur=c;$('home').hidden=true;$('write').hidden=false;scrollTo(0,0);
-  $('pic').textContent=W[c].p;$('en').textContent=W[c].en;labels();size();start('trace');hear(c);
+  $('model').innerHTML=`<g transform="translate(72 72) scale(.86 -.86) translate(0 -900)">${RAW[c].strokes.map(d=>`<path d="${d}"/>`).join('')}</g>`;$('pic').textContent=W[c].p;$('en').textContent=W[c].en;labels();size();start('trace');hear(c);
   cancelAnimationFrame(raf);raf=requestAnimationFrame(paint);
 }
 function stopWriting(){cancelAnimationFrame(raf);clearTimeout(timer);cur=null;live=null;pid=null;demo=null}
